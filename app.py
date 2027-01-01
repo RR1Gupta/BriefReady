@@ -1,4 +1,4 @@
-import os, re, json, copy, time, secrets, base64, requests
+import os, re, json, copy, time, secrets, base64, hashlib, requests
 from flask import Flask, request, jsonify, render_template, session, abort, Response
 from flask_sqlalchemy import SQLAlchemy
 from werkzeug.security import generate_password_hash, check_password_hash
@@ -30,6 +30,12 @@ class User(db.Model):
 class Owned(db.Model):                                # which developer owns which brief
     pid = db.Column(db.String(40), primary_key=True)
     uid = db.Column(db.Integer, index=True)
+
+class Code(db.Model):                                 # emailed 6-digit codes
+    id = db.Column(db.String(220), primary_key=True)  # "signup:email" or "reset:email"
+    code = db.Column(db.String(300))
+    sent = db.Column(db.Float)
+    tries = db.Column(db.Integer, default=0)
 
 with app.app_context():
     db.create_all()
@@ -98,9 +104,15 @@ def add_standard(items, text):
 def body():
     return request.get_json() or {}
 
+def stamp(u):                                         # changes when the password changes
+    return hashlib.sha256(u.pw.encode()).hexdigest()[:16]
+
+def signed_in():
+    u = db.session.get(User, session.get("uid") or 0)
+    return u.id if u and session.get("v") == stamp(u) else None
+
 def me():
-    if not session.get("uid"): abort(401)
-    return session["uid"]
+    return signed_in() or abort(401)
 
 def by_dev(key):
     uid = me()
@@ -112,28 +124,82 @@ def by_dev(key):
         abort(404)
     return p
 
+def send_mail(to, subject, text):
+    url, secret = os.getenv("MAIL_URL"), os.getenv("MAIL_SECRET")
+    if not (url and secret): return False
+    try:
+        r = requests.post(url, timeout=20,
+            json={"secret": secret, "to": to, "subject": subject, "text": text})
+        if r.text.strip().lower() != "ok":
+            app.logger.error("Email rejected: %s %s", r.status_code, r.text[:300])
+            return False
+        return True
+    except Exception as e:
+        app.logger.error("Email failed: %s", e)
+        return False
+
+def send_code(purpose, email):
+    key = f"{purpose}:{email}"
+    row = db.session.get(Code, key)
+    if row and time.time() - row.sent < 60:
+        return jsonify(error="Please wait 1 minute before asking for another code."), 429
+    # a reset code is only emailed to a real account, but the reply is the same either way
+    if purpose == "reset" and not User.query.filter_by(email=email).first():
+        return jsonify(ok=True)
+    code = f"{secrets.randbelow(10**6):06d}"
+    if not send_mail(email, "Your BriefReady code",
+                     f"Your BriefReady code is {code}\n\nIt works for 10 minutes. If you did not ask for it, ignore this email."):
+        return jsonify(error="The code could not be emailed. Please try again later."), 502
+    db.session.merge(Code(id=key, code=generate_password_hash(code), sent=time.time(), tries=0))
+    db.session.commit()
+    return jsonify(ok=True)
+
+def use_code(purpose, email, code):
+    row = db.session.get(Code, f"{purpose}:{email}")
+    if not row or time.time() - row.sent > 600 or row.tries >= 5: return False
+    if not check_password_hash(row.code, code.strip()):
+        row.tries += 1; db.session.commit()
+        return False
+    db.session.delete(row)
+    return True
+
 @app.post("/api/account/<action>")
 def account(action):
     b = body()
     if action == "logout":
         session.pop("uid", None); return jsonify(ok=True)
     email, pw = str(b.get("email", "")).strip().lower()[:200], str(b.get("password", ""))
-    recent = [t for t in fails.get(email, []) if time.time() - t < 600]
-    if len(recent) >= 5: return jsonify(error="Too many attempts. Try again in 10 minutes."), 429
     u = User.query.filter_by(email=email).first()
-    if action == "signup":
-        if u: return jsonify(error="This email already has an account. Please sign in."), 400
-        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email) or len(pw) < 8:
-            return jsonify(error="Enter a valid email and a password of at least 8 characters."), 400
-        u = User(email=email, pw=generate_password_hash(pw)); db.session.add(u); db.session.commit()
-    elif not u or not check_password_hash(u.pw, pw):
-        fails[email] = recent + [time.time()]
-        return jsonify(error="Wrong email or password."), 400
-    session["uid"] = u.id
+    if action == "login":
+        recent = [t for t in fails.get(email, []) if time.time() - t < 600]
+        if len(recent) >= 5:
+            return jsonify(error="Too many attempts. Try again in 10 minutes, or use Forgot password."), 429
+        if not u or not check_password_hash(u.pw, pw):
+            fails[email] = recent + [time.time()]
+            return jsonify(error="Wrong email or password."), 400
+    elif action in ("code", "signup", "reset"):
+        purpose = str(b.get("purpose", "")) if action == "code" else action
+        if purpose not in ("signup", "reset"): abort(400)
+        if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+            return jsonify(error="Enter a valid email address."), 400
+        if purpose == "signup" and u:
+            return jsonify(error="This email already has an account. Please sign in."), 400
+        if (action != "code" or purpose == "signup") and len(pw) < 8:
+            return jsonify(error="Use a password of at least 8 characters."), 400
+        if action == "code": return send_code(purpose, email)
+        if not use_code(purpose, email, str(b.get("code", ""))) or (action == "reset" and not u):
+            return jsonify(error="That code is wrong or has expired. Check it, or ask for a new one."), 400
+        if action == "signup":
+            u = User(email=email); db.session.add(u)
+        u.pw = generate_password_hash(pw); db.session.commit()
+        fails.pop(email, None)
+    else:
+        abort(404)
+    session["uid"], session["v"] = u.id, stamp(u)
     return jsonify(ok=True)
 
 @app.get("/api/me")
-def whoami(): return jsonify(signed=bool(session.get("uid")))
+def whoami(): return jsonify(signed=bool(signed_in()))
 
 @app.get("/api/briefs")
 def briefs():
@@ -155,24 +221,12 @@ def save(p, d):
 def notify(p, d):
     """Email the client the link and the questions still waiting for an answer."""
     waiting = [x["question"] for x in d["items"] if x["question"] and not x["answer"]]
-    mail_url = os.getenv("MAIL_URL")
-    mail_secret = os.getenv("MAIL_SECRET")
-    if not (d.get("pw") and d.get("email") and waiting and mail_url and mail_secret):
+    if not (d.get("pw") and d.get("email") and waiting):
         return False
     text = ("Hello,\n\nThank you for choosing me for your project. I am your developer, and I have a few "
             "questions so I can build exactly what you need.\n\nPlease open this link and answer when you are free:\n"
             f"{request.host_url}c/{p.id}\n\nI will share the password with you separately.\n\nThank you,\nYour developer")
-    try:
-        r = requests.post(mail_url, timeout=20,
-            json={"secret": mail_secret, "to": d["email"],
-                  "subject": "Questions about your project", "text": text})
-        if r.text.strip().lower() != "ok":
-            app.logger.error("Email rejected: %s %s", r.status_code, r.text[:300])
-            return False
-        return True
-    except Exception as e:
-        app.logger.error("Email failed: %s", e)
-        return False
+    return send_mail(d["email"], "Questions about your project", text)
 
 def view(d):
     return {k: d[k] for k in ("request", "items", "conflicts", "brief")} | {"linked": bool(d["pw"]), "note": d.get("note", ""), "uploads": d.get("uploads", [])}
@@ -186,23 +240,30 @@ def dev_page(key): return render_template("page.html", mode="dev", key=key)
 @app.get("/c/<pid>")
 def client_page(pid): return render_template("page.html", mode="client", key=pid)
 
-@app.post("/api/analyse")
-def api_analyse():
-    uid = me()
+def run_analysis():
+    """Check the pasted message and analyse it. Returns (text, items, conflicts, error)."""
     text = str(body().get("text", "")).strip()[:5000]
-    if not text: return jsonify(error="Paste a request first."), 400
+    fail = lambda msg, status: (text, None, None, (jsonify(error=msg), status))
+    if not text: return fail("Paste a request first.", 400)
     wrong = "Hi developer, I am here to help. Please paste your client's message, for example: I need a website for my tea stall with a menu."
-    if len(text.split()) < 3: return jsonify(error=wrong), 400
+    if len(text.split()) < 3: return fail(wrong, 400)
     try:
         items, conflicts = analyse(text)
     except LookupError as e:
-        if type(e) is LookupError: return jsonify(error=wrong), 400
-        return jsonify(error="The AI reply was incomplete. Please retry."), 502
+        if type(e) is LookupError: return fail(wrong, 400)
+        return fail("The AI reply was incomplete. Please retry.", 502)
     except Exception as e:
         app.logger.error("AI failed: %s", e)
-        return jsonify(error="Analysis failed. Check the API key and model, then retry."), 502
+        return fail("Analysis failed. Check the API key and model, then retry.", 502)
+    return text, add_standard(items, text), conflicts, None
+
+@app.post("/api/analyse")
+def api_analyse():
+    uid = me()
+    text, items, conflicts, error = run_analysis()
+    if error: return error
     p = Project(id=secrets.token_urlsafe(16), dev=secrets.token_urlsafe(24),
-                data={"request": text, "items": add_standard(items, text), "conflicts": conflicts, "brief": "", "pw": ""})
+                data={"request": text, "items": items, "conflicts": conflicts, "brief": "", "pw": ""})
     db.session.add(p); db.session.add(Owned(pid=p.id, uid=uid)); db.session.commit()
     return jsonify(dev=p.dev)
 
@@ -214,11 +275,13 @@ def get_dev(key):
 
 @app.post("/api/dev/<key>/<action>")
 def dev_action(key, action):
-    p = by_dev(key); d = copy.deepcopy(p.data); b = body()
+    p = by_dev(key)
+    if action == "reanalyse": return reanalyse(p)
+    d = copy.deepcopy(p.data); b = body()
     if action == "question" and str(b.get("q", "")).strip():
         q = b["q"].strip()[:300]
-        d["items"].append({"id": len(d["items"]), "label": "Missing", "text": q, "span": None,
-                           "question": q, "answer": ""})
+        d["items"].append({"id": next_id(d["items"]), "label": "Missing", "text": q, "span": None,
+                           "question": q, "answer": "", "own": True})
         notify(p, d)
     elif action == "brief":
         d["brief"] = str(b.get("brief", ""))[:20000]
@@ -234,7 +297,7 @@ def dev_action(key, action):
                 and u.startswith("data:image/jpeg;base64,") and len(u) < 90_000]
         item = next((x for x in d["items"] if "images" in x), None)
         if not item:
-            item = {"id": len(d["items"]), "label": "Missing", "text": "Preferred design style", "span": None,
+            item = {"id": next_id(d["items"]), "label": "Missing", "text": "Preferred design style", "span": None,
                     "question": "Which design style do you like?", "answer": "", "images": []}
             d["items"].append(item)
         if not pics or len(item["images"]) + len(pics) > 10:
@@ -263,6 +326,31 @@ def dev_action(key, action):
         mailed = notify(p, d)
         save(p, d)
         return jsonify(url=url, mailed=mailed)
+    save(p, d)
+    return jsonify(view(d))
+
+def next_id(items):
+    return max((x["id"] for x in items), default=-1) + 1
+
+def reanalyse(p):
+    """Replace the client's message on the same brief, so the links stay the same."""
+    text, items, conflicts, error = run_analysis()
+    if error: return error                            # the old brief is left untouched
+    db.session.refresh(p)                             # the client may have answered meanwhile
+    d = copy.deepcopy(p.data)
+    # developer's own questions and style pictures stay
+    kept = [x for x in d["items"] if "images" in x or x.get("own")
+            or ("choices" not in x and not x["span"] and x["text"] == x["question"])]
+    # standard questions (the ones with choices) keep the client's answers
+    standard = {x["text"]: x for x in d["items"] if "choices" in x and "images" not in x}
+    new_id, fresh = next_id(d["items"]), []
+    for x in items:
+        if "choices" in x and x["text"] in standard:
+            fresh.append(standard[x["text"]])
+        else:                                         # new ids, so an old answer never lands on a new question
+            x["id"], new_id = new_id, new_id + 1
+            fresh.append(x)
+    d.update(request=text, items=fresh + kept, conflicts=conflicts, brief="")
     save(p, d)
     return jsonify(view(d))
 
