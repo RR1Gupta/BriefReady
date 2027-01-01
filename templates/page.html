@@ -1,0 +1,192 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>BriefReady</title><style>
+:root{--ink:#14213d;--brand:#3346c8;--soft:#eef0fc;--line:#dde1ee;--muted:#5c647a}
+*{box-sizing:border-box}body{margin:0;font:16px/1.6 "Segoe UI",system-ui,sans-serif;color:var(--ink);background:#f6f7fb}
+header{background:linear-gradient(120deg,#14213d,#3346c8);color:#fff;padding:28px 16px 64px}
+.wrap{max-width:780px;margin:auto}.logo{display:flex;gap:12px;align-items:center;font-size:28px;font-weight:700}
+header p{margin:8px 0 0;opacity:.85}main{max-width:780px;margin:-40px auto 40px;padding:0 16px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:14px;box-shadow:0 6px 20px #14213d0d;transition:.2s}
+.card:hover{box-shadow:0 10px 26px #14213d1a;transform:translateY(-2px)}.fresh .card{animation:up .45s both}
+@keyframes up{from{opacity:0;transform:translateY(14px)}}
+h2{font-size:19px;margin:26px 0 10px}textarea,input{width:100%;font:inherit;color:inherit;padding:11px 13px;margin:6px 0;border:1px solid var(--line);border-radius:10px;transition:.2s}
+textarea:focus,input:focus{outline:0;border-color:var(--brand);box-shadow:0 0 0 3px #3346c833}
+button,.btn{font-family:inherit;font-size:15px;font-weight:600;display:inline-block;text-decoration:none;padding:10px 18px;margin:6px 8px 0 0;border-radius:10px;border:1px solid var(--brand);background:var(--brand);color:#fff;cursor:pointer;transition:.2s}
+button:hover,.btn:hover{filter:brightness(1.12);transform:translateY(-1px)}button:disabled{opacity:.6;cursor:wait}
+.alt{background:#fff;color:var(--brand)}.tag{display:inline-block;font-size:12px;font-weight:700;padding:2px 10px;border-radius:20px;margin-right:8px}
+.Confirmed{background:#e3f5ea;color:#17693a}.Unclear{background:#fff2d6;color:#855600}.Missing{background:#fde6e6;color:#a32626}
+.bar{height:10px;background:var(--soft);border-radius:10px;overflow:hidden}.bar i{display:block;height:100%;background:var(--brand);transition:width .6s}
+pre{white-space:pre-wrap;font:inherit;margin:0}mark{background:#ffe58a}.muted{color:var(--muted)}a.url{word-break:break-all}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+:root{--ink:#2d1b4e;--brand:#7c4dcc;--soft:#f0e8fb;--line:#e6daf6;--muted:#6f5f8c}
+body{background:linear-gradient(135deg,#fbf5ff,#f1e6fc 55%,#fdeaf4) fixed}
+aside{position:fixed;inset:0 auto 0 0;width:220px;padding:22px 14px;background:linear-gradient(170deg,#3b1d6e,#24103f);color:#fff}
+aside a{display:block;color:#fff;text-decoration:none;padding:10px 12px;border-radius:10px;margin-top:6px;transition:.2s}
+aside a:hover{background:#ffffff22;padding-left:18px}aside a.new{background:linear-gradient(90deg,#9b5de5,#d96bc0);text-align:center;font-weight:700;margin:22px 0 14px}
+.logo{font-size:22px}header{background:none;color:var(--ink);padding:36px 16px 14px;text-align:center}
+.wrap h1{margin:0;font-size:clamp(30px,5vw,46px);color:var(--brand)}main{margin:0 auto 40px}
+body.side{padding-left:220px}.card{border-color:#fff;background:#ffffffd9;border-radius:18px}
+button,.btn{border:0;background:linear-gradient(90deg,#7c4dcc,#b565d8)}.alt{background:var(--soft);color:var(--brand)}
+.chips button{border-radius:30px}
+@media(max-width:760px){aside{position:static;width:auto}body.side{padding-left:0}}
+.name{font:700 34px/1.1 Georgia,"Times New Roman",serif;letter-spacing:-.01em;color:#2a2060}.name span{color:#7c4dcc}
+aside .name{color:#fff;font-size:28px;padding:0 6px}aside .name span{color:#c9a6f5}
+.side header .name{display:none}header .name{margin-bottom:10px}
+/* full-window developer sign in */
+body.auth{padding:0;background:#fff}.auth aside,.auth header{display:none}
+.auth main{max-width:none;margin:0;padding:0;min-height:100vh;min-height:100dvh;display:grid;grid-template-columns:1.15fr 1fr}
+.hero{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:28px;padding:40px;text-align:center;background:linear-gradient(150deg,#fbf7ff,#eaddfb 60%,#f8e3f3)}
+.hero img{width:min(460px,90%);height:auto}.hero p{margin:0;font-size:19px;color:#4b3a70;max-width:32ch}
+.panel{display:grid;place-items:center;padding:32px;background:linear-gradient(170deg,#3b1d6e,#24103f)}
+.panel .card{width:min(400px,100%);margin:0;padding:32px;background:#fff}.panel .card:hover{transform:none}
+.panel h2{margin:0 0 14px;font-size:24px}.panel button{width:100%;margin:10px 0 0;padding:12px}
+@media(max-width:760px){.auth main{grid-template-columns:1fr;grid-template-rows:auto 1fr}.hero{padding:32px 20px;gap:12px}.hero img{width:min(300px,80%)}}
+</style></head><body{% if mode != "client" and not session.get("uid") %} class="auth"{% endif %}>
+<aside hidden id="side"><div class="name">Brief<span>Ready</span></div>
+<a class="new" href="/">+ New brief</a><a href="/">Home</a><a href="/#briefs">My briefs</a><p style="opacity:.6">Version 6</p></aside>
+<header><div class="wrap"><div class="name">Brief<span>Ready</span></div><h1 id="title">Developer dashboard</h1><p>Clear, agreed briefs before the work begins.</p></div></header>
+<main id="app" class="fresh"></main>
+<script>
+const mode={{mode|tojson}},key={{key|tojson}},root=document.getElementById('app'),drafts={};
+const el=(t,text,props={},parent=root)=>{const e=Object.assign(document.createElement(t),props);if(text)e.textContent=text;parent.append(e);return e};
+const card=()=>el('div','',{className:'card'});
+// typed text is kept in "drafts", so redrawing the page never erases it
+function field(tag,id,value,props,parent){const e=el(tag,'',props,parent);e.value=drafts[id]??value;e.oninput=()=>drafts[id]=e.value;return e}
+async function api(url,data){const r=await fetch(url,data&&{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+ const j=await r.json().catch(()=>({}));if(!r.ok&&r.status!==401)alert(j.error||'Request failed');return r.ok?j:null}
+const copy=(b,text)=>{navigator.clipboard.writeText(text);const old=b.textContent;b.textContent='Copied ✓';setTimeout(()=>b.textContent=old,1500)};
+let last='';
+function changed(d){const s=JSON.stringify(d);if(s===last||(last&&['INPUT','TEXTAREA'].includes(document.activeElement.tagName)))return false;
+ root.style.minHeight=root.offsetHeight+'px';if(root.childElementCount)root.classList.remove('fresh');last=s;root.textContent='';return true}
+function progress(d){const unsure=d.items.filter(x=>x.answer&&x.label!=='Confirmed').length;const q=d.items.filter(x=>x.question),n=q.filter(x=>x.answer).length,c=card();
+ el('b',`${n} of ${q.length} questions answered`,{},c);el('i','',{},el('div','',{className:'bar'},c)).style.width=(q.length?n/q.length*100:0)+'%';if(unsure)el('div',`${unsure} still unclear (client is not sure)`,{className:'muted'},c)}
+const open_=d=>d.items.filter(x=>x.question&&x.label!=='Confirmed');
+
+if(mode!=='client'){document.body.classList.add('side');document.getElementById('side').hidden=false}
+else document.getElementById('title').textContent='Your project questions';
+// view: 'login', 'signup' or 'reset'. sent: the code has been emailed
+async function signin(view='login',email='',sent=false,typed=''){root.textContent='';document.body.classList.add('auth');
+ const hero=el('section','',{className:'hero'});el('img','',{src:'/static/logo-tight.png',alt:'BriefReady'},hero);el('p','Clear, agreed briefs before the work begins.',{},hero);
+ const c=el('div','',{className:'card'},el('section','',{className:'panel'}));
+ el('h2',{login:'Developer sign in',signup:'Create account',reset:'Reset password'}[view],{},c);
+ const em=el('input','',{type:'email',placeholder:'Email',value:email,readOnly:sent,autocomplete:'email'},c);
+ const pw=(view!=='reset'||sent)&&el('input','',{type:'password',placeholder:view==='reset'?'New password (8+ characters)':'Password (8+ characters)',autocomplete:view==='login'?'current-password':'new-password',value:typed},c);
+ let code;if(sent){el('p',view==='reset'?'If this email has an account, a 6-digit code is on its way. Check spam too.':'We emailed you a 6-digit code. Check spam too.',{className:'muted'},c);
+  code=el('input','',{placeholder:'6-digit code',inputMode:'numeric',maxLength:6,autocomplete:'one-time-code'},c)}
+ const data=()=>({email:em.value,password:pw?pw.value:'',code:code?code.value:'',purpose:view});
+ const enter=async()=>{let keys=[];try{keys=(JSON.parse(localStorage.getItem('briefs'))||[]).map(x=>x.key)}catch{}await api('/api/claim',{keys});location.reload()};
+ const main=el('button',view==='login'?'Sign in':!sent?'Email me a code':view==='signup'?'Create account':'Set new password',{},c);
+ main.onclick=async()=>{main.disabled=true;const sendCode=view!=='login'&&!sent;
+  if(await api('/api/account/'+(sendCode?'code':view),data())){if(sendCode)return signin(view,em.value,true,pw?pw.value:'');return enter()}main.disabled=false};
+ c.onkeydown=e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'&&!main.disabled)main.click()};
+ const alt=(text,fn)=>el('button',text,{className:'alt',onclick:fn},c);
+ if(view==='login'){alt('Forgot password?',()=>signin('reset',em.value));alt('Create account',()=>signin('signup',em.value))}
+ else{if(sent){alt('Send a new code',async()=>{if(await api('/api/account/code',data()))alert('Code sent.')});alt('Change email',()=>signin(view,em.value))}
+  alt('Back to sign in',()=>signin('login',em.value))}}
+if(mode==='new'){addEventListener('hashchange',()=>location.reload())}
+async function home(){
+if(mode==='new'&&location.hash!=='#briefs'){
+ let c=card();el('h2','Hello! What did your client ask for?',{},c);
+ el('p','Paste the request below. Leave out passwords and private data: the text is sent to an AI service.',{className:'muted'},c);
+ const t=el('textarea','',{rows:6,maxLength:5000,placeholder:'Paste the client’s message here…'},c);
+ const b=el('button','✦ Analyse request',{},c);
+ b.onclick=async()=>{b.disabled=true;b.textContent='Analysing…';const j=await api('/api/analyse',{text:t.value});if(j)location='/dev/'+j.dev;else{b.disabled=false;b.textContent='✦ Analyse request'}};
+ }
+if(mode==='new'&&location.hash==='#briefs'){const c=card();el('h2','My briefs',{},c);const list=await api('/api/briefs')||[];
+ if(!list.length)el('p','Your briefs will appear here.',{className:'muted'},c);
+ for(const x of list)el('p','',{},c).append(Object.assign(document.createElement('a'),{href:'/dev/'+x.key,textContent:x.title}))}
+}
+function gallery(list,parent){for(const u of list)el('img','',{src:u,alt:'Uploaded picture',style:'width:120px;margin:6px;border-radius:8px'},el('a','',{href:u,target:'_blank'},parent))}
+async function shrink(file){const m=await createImageBitmap(file),k=Math.min(1,900/Math.max(m.width,m.height)),cv=document.createElement('canvas');cv.width=m.width*k;cv.height=m.height*k;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.drawImage(m,0,0,cv.width,cv.height);return cv.toDataURL('image/jpeg',.7)}
+
+async function dev(){
+ const d=await api('/api/dev/'+key);if(!d||!changed(d))return;
+ const y=scrollY,post=async(a,data)=>{const j=await api(`/api/dev/${key}/${a}`,data);if(j){last='';await dev()}return j};
+ el('p','Bookmark this page. Its address is your private developer key.',{className:'muted'},card());
+ progress(d);const mc=card(),src=el('pre',d.request,{},mc);
+ if(drafts.request===undefined)el('button','Edit message',{className:'alt',onclick:()=>{drafts.request=d.request;last='';dev()}},mc);
+ else{src.hidden=true;const t=field('textarea','request',d.request,{rows:6,maxLength:5000},mc);
+  el('p','Analysing again replaces the requirements and the saved brief. Your own questions, style pictures and the standard answers stay.',{className:'muted'},mc);
+  const b=el('button','✦ Analyse again',{},mc);
+  b.onclick=async()=>{if(d.items.some(x=>x.answer)&&!confirm('Your client has already answered. Answers about the old message will be removed. Continue?'))return;
+   b.disabled=true;b.textContent='Analysing…';const text=t.value;delete drafts.request;
+   if(!await post('reanalyse',{text})){drafts.request=text;b.disabled=false;b.textContent='✦ Analyse again'}else{delete drafts.brief;last='';dev()}};
+  el('button','Cancel',{className:'alt',onclick:()=>{delete drafts.request;last='';dev()}},mc)}
+ el('h2','Top priority questions');const top=card();open_(d).slice(0,5).forEach((x,i)=>el('div',`${i+1}. ${x.question}`,{},top));if(!open_(d).length)el('div','Nothing left open.',{},top);
+ el('h2','Requirements');
+ for(const x of d.items){const c=card();el('span',x.label,{className:'tag '+x.label},c);el('b',x.text,{},c);
+  if(x.question)el('div','Question: '+x.question,{className:'muted'},c);
+  if(x.answer)el('div','Client replied: '+x.answer,{},c);
+  if(x.note)el('div','Client message: '+x.note,{},c);gallery(x.shared||[],c);
+  for(const t of x.content||[])el('div',`${t.title}: ${t.text}`,{style:'white-space:pre-wrap'},c);
+  if(x.span)el('button','Show source',{className:'alt',onclick:()=>{const [a,z]=x.span;src.textContent=d.request.slice(0,a);el('mark',d.request.slice(a,z),{},src);src.append(d.request.slice(z));src.scrollIntoView({behavior:'smooth',block:'center'})}},c)}
+ el('h2','Possible conflicts');el('p','Things the client asked for that may not work together. Talk to the client, then mark each one resolved.',{className:'muted'});
+ for(const t of d.conflicts){const c=card();el('div',t,{},c);el('button','Mark resolved',{className:'alt',onclick:()=>post('resolve',{c:t})},c)}
+ if(!d.conflicts.length)el('p','None found.',{className:'muted'});
+ el('button','Re-check conflicts',{className:'alt',onclick:()=>post('conflicts',{})});
+ el('h2','Style pictures for the client');const sc=card();el('p','Add up to 4 design pictures you are allowed to share. The client picks one.',{className:'muted'},sc);
+ const fi=el('input','',{type:'file',accept:'image/*',multiple:true},sc);
+ fi.onchange=async()=>{for(const f of [...fi.files].slice(0,10)){const m=await createImageBitmap(f),k=Math.min(1,500/Math.max(m.width,m.height)),cv=document.createElement('canvas');cv.width=m.width*k;cv.height=m.height*k;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.drawImage(m,0,0,cv.width,cv.height);
+  fi.blur();if(!await post('style',{images:[cv.toDataURL('image/jpeg',.65)]}))break}};
+ for(const x of d.items)(x.images||[]).forEach((u,i)=>el('img','',{src:u,alt:'Style '+(i+1),style:'width:120px;margin:6px;border-radius:8px'},sc));
+ el('h2','Your message to the client (optional)');const nc=card();el('p','Fill only what you want to tell the client. Empty boxes are left out. Nothing is shown until you press Save.',{className:'muted'},nc);
+ const parts=[['design','Design you plan to make',v=>`For the design, I plan to ${v}.`],['colours','Colours you suggest',v=>`The colours I suggest are ${v}.`],['charges','Your charges in ₹',v=>`My charges for making the website will be ₹${v}.`],['domain','Domain cost per year in ₹ (often around 1,000)',v=>`A domain is your website name, like yourshop.com. It is an extra cost of about ₹${v} per year.`],['hosting','Hosting cost per year in ₹',v=>`Hosting keeps your website online. It is an extra cost of about ₹${v} per year.`],['other','Anything else',v=>v]];
+ const inputs=parts.map(([id,label])=>field('input','n_'+id,'',{placeholder:label},nc));
+ const nt=field('textarea','note',d.note||'',{rows:10,placeholder:'Your message appears here. You can also type your own.'},nc);
+ const compose=()=>{const lines=parts.map(([id,l,f],i)=>inputs[i].value.trim()&&f(inputs[i].value.trim())).filter(Boolean);nt.value=drafts.note=['Hello, and thank you for choosing me for your project.','I will build your website based on your answers. Here are the details I would like to share with you.',...lines,'Please read this and tell me if you would like any change.'].join('\n\n')};
+ el('button','Write message from boxes',{className:'alt',onclick:compose},nc);
+ el('button','Send message to client',{onclick:async()=>{if(!nt.value.trim()){if(inputs.every(i=>!i.value.trim()))return alert('Write something first.');compose()}if(await post('note',{note:nt.value})){delete drafts.note;alert('Sent. The client can see it at the top of the link.')}}},nc);
+ if(d.note){el('button','Remove from client page',{className:'alt',onclick:()=>{delete drafts.note;post('note',{note:''})}},nc);el('span','Shown to client ✓',{className:'tag Confirmed'},nc)}
+ el('h2','Add a question');let c=card();const q=field('input','q','',{placeholder:'Your own question'},c);
+ el('button','Add question',{onclick:()=>{const v=q.value;delete drafts.q;post('question',{q:v})}},c);
+ el('h2','Editable brief');c=card();
+ const done=d.items.filter(x=>x.label==='Confirmed');
+ const auto=['CONFIRMED DELIVERABLES AND DECISIONS',...done.map(x=>`- [ ] ${x.text}${x.answer?': '+x.answer:''}`+(x.content||[]).map(t=>`\n    ${t.title}: ${t.text}`).join('')),'','TO BE CONFIRMED',...d.items.filter(x=>x.label!=='Confirmed').map(x=>`- ${x.text}`)].join('\n');
+ const br=field('textarea','brief',d.brief||auto,{rows:10},c);
+ el('button','Save brief',{onclick:async()=>{if(await post('brief',{brief:br.value}))delete drafts.brief}},c);
+ el('button','Rebuild from answers',{className:'alt',onclick:()=>br.value=drafts.brief=auto},c);
+ const cb=el('button','Copy brief',{className:'alt',onclick:()=>copy(cb,br.value)},c);
+ const qb=el('button','Copy top 5 questions',{className:'alt',onclick:()=>copy(qb,open_(d).slice(0,5).map((x,i)=>`${i+1}. ${x.question}`).join('\n'))},c);
+ el('h2','Client link');c=card();
+ const em=field('input','email','',{type:'email',placeholder:'Client email (required)'},c),pw=field('input','pw','',{type:'password',placeholder:'Password, at least 8 characters'},c);
+ el('button',d.url?'Update password':'Create live link',{onclick:async()=>{if(!em.value||!em.checkValidity())return alert('Enter the client’s email address.');
+  const j=await api(`/api/dev/${key}/link`,{password:pw.value,email:em.value});if(j){drafts.status=j.mailed?'Link emailed to the client ✓':'Link ready. Email is not set up yet, so share it with the buttons below.';last='';document.activeElement.blur();dev()}}},c);
+ if(drafts.status)el('p',drafts.status,{className:'muted'},c);
+ if(d.url){el('button','Email reminder for unanswered questions',{onclick:async()=>{if(await post('remind',{}))alert('Reminder sent.')}},c);el('p','',{},c).append(Object.assign(document.createElement('a'),{href:d.url,textContent:d.url,target:'_blank',className:'url'}));
+  const b=el('button','Copy link',{className:'alt',onclick:()=>copy(b,d.url)},c);
+  el('a','Send on WhatsApp',{className:'btn',target:'_blank',href:'https://wa.me/?text='+encodeURIComponent('Please answer here: '+d.url)},c)}
+ scrollTo(0,y);
+}
+
+async function client(){
+ const d=await api('/api/c/'+key);
+ if(!d){if(root.querySelector('input'))return;const c=card();el('h2','Enter your password',{},c);
+  const p=el('input','',{type:'password',placeholder:'Password from your developer'},c);
+  const go=async()=>{if(await api(`/api/c/${key}/login`,{password:p.value})){root.textContent='';client()}else alert('Could not sign in. Check the password.')};
+  el('button','Open my questions',{onclick:go},c);p.onkeydown=e=>{if(e.key==='Enter')go()};return}
+ if(!changed(d))return;const y=scrollY,qs=d.items.filter(x=>x.question);progress(d);if(d.note){const n=card();el('h2','Message from your developer',{},n);el('div',d.note,{style:'white-space:pre-wrap'},n)}
+ const send=async(x,data)=>{if(!await api(`/api/c/${key}/answer`,{id:x.id,...data}))return;delete drafts[x.id];delete drafts['p'+x.id];delete drafts['m'+x.id];last='';document.activeElement.blur();client()};
+ const first=open_(d).slice(0,5).map(x=>x.id),rank=x=>first.includes(x.id)?0:x.label==='Confirmed'?2:1;
+ for(const x of [...qs].sort((a,b)=>rank(a)-rank(b))){const c=card();if(!rank(x))el('span','Priority',{className:'tag Unclear'},c);el('b',x.question,{},c);
+  const choice=x.choices?.length;
+  (x.images||[]).forEach((u,i)=>{const f=el('figure','',{style:'margin:10px 0'},c);el('img','',{src:u,alt:'Style '+(i+1),style:'max-width:100%;border-radius:10px'},f);el('figcaption','Style '+(i+1),{},f)});
+  if(choice){const row=el('div','',{},c);for(const v of x.choices)el('button',v,{className:(x.answer===v||(v==='You decide'&&x.answer.startsWith('Client leaves')))?'':'alt',onclick:()=>send(x,{answer:v})},row)}
+  const tid=choice?'m'+x.id:x.id,t=field('textarea',tid,(choice?x.note:x.answer)||'',{maxLength:1000,rows:choice?2:3,placeholder:choice?'Add a message (optional)':'Type your answer'},c);
+  el('div','Add pictures (optional)',{className:'muted'},c);const fi=el('input','',{type:'file',accept:'image/*',multiple:true},c),picked=drafts['p'+x.id]??=[];
+  fi.onchange=async()=>{for(const f of [...fi.files].slice(0,5-picked.length)){try{picked.push(await shrink(f))}catch{alert('Could not read '+f.name)}}fi.blur();last='';client()};
+  gallery(x.shared||[],c);for(const u of picked)el('img','',{src:u,alt:'Ready to send',style:'width:90px;margin:6px;opacity:.6'},c);
+  if(picked.length)el('div','Press Send to share these pictures.',{className:'muted'},c);
+  el('button','Send',{onclick:()=>{const v=t.value.trim();if(!v&&!picked.length)return alert('Type a message or add a picture first.');send(x,{[choice?'note':'answer']:v,images:picked})}},c);
+  if(!choice){el('button','You decide',{className:'alt',onclick:()=>send(x,{answer:'You decide'})},c);el('button','Not sure',{className:'alt',onclick:()=>send(x,{answer:'Not sure'})},c)}
+  if(x.text==='Developer writes the website text'&&x.answer==='No'){el('p','Please type the words you want on your website.',{},c);
+   const rows=drafts['w'+x.id]??=(x.content?.length?x.content.map(t=>({...t})):['About your business','Products or services with prices','Address and phone number'].map(title=>({title,text:''})));
+   rows.forEach((r,i)=>{el('b',r.title,{},c);field('textarea',`w${x.id}_${i}`,r.text,{rows:3},c).addEventListener('input',e=>r.text=e.target.value)});
+   el('button','+ Add more',{className:'alt',onclick:()=>{rows.push({title:'More text '+(rows.length-2),text:''});last='';client()}},c);
+   el('button','Save website text',{onclick:async()=>{if(await api(`/api/c/${key}/content`,{id:x.id,content:rows})){alert('Saved.');last='';client()}}},c)}
+  if(x.answer)el('span',x.label==='Confirmed'?'Saved ✓':'Saved as not sure',{className:'tag '+x.label},c)}scrollTo(0,y);
+}
+if(mode==='client'){client();setInterval(client,5000)}
+else api('/api/me').then(m=>{if(!m?.signed)return signin();
+ el('a','Sign out',{href:'#',onclick:async e=>{e.preventDefault();await api('/api/account/logout',{});location='/'}},document.getElementById('side'));
+ if(mode==='new'){if(location.hash==='#briefs')document.getElementById('title').textContent='My briefs';home()}else{document.getElementById('title').textContent='Client brief';dev();setInterval(dev,4000)}});
+</script></body></html>
