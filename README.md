@@ -114,9 +114,15 @@ python app.py
 
 Open [http://127.0.0.1:5000](http://127.0.0.1:5000) in your browser.
 
+## Live demo
+
+**Try BriefReady:** [https://briefready-42oq.onrender.com/](https://briefready-42oq.onrender.com/)
+
+The hosted application is deployed on Render. Availability and features that depend on external services (such as Gemini and email) may depend on their environment configuration.
+
 ## Deployment
 
-The application can be deployed to a Python web-service platform.
+The application is deployed on Render and can also be deployed to another Python web-service platform.
 
 - **Build command:** `pip install -r requirements.txt`
 - **Start command:** `gunicorn app:app`
