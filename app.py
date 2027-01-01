@@ -155,19 +155,21 @@ def save(p, d):
 def notify(p, d):
     """Email the client the link and the questions still waiting for an answer."""
     waiting = [x["question"] for x in d["items"] if x["question"] and not x["answer"]]
-    if not (d.get("pw") and d.get("email") and waiting and os.getenv("BREVO_API_KEY")):
+    mail_url = os.getenv("MAIL_URL")
+    mail_secret = os.getenv("MAIL_SECRET")
+    if not (d.get("pw") and d.get("email") and waiting and mail_url and mail_secret):
         return False
     text = ("Hello,\n\nThank you for choosing me for your project. I am your developer, and I have a few "
             "questions so I can build exactly what you need.\n\nPlease open this link and answer when you are free:\n"
             f"{request.host_url}c/{p.id}\n\nI will share the password with you separately.\n\nThank you,\nYour developer")
     try:
-        r = requests.post("https://api.brevo.com/v3/smtp/email", timeout=20,
-            headers={"api-key": os.environ["BREVO_API_KEY"]},
-            json={"sender": {"email": os.environ["SENDER_EMAIL"]}, "to": [{"email": d["email"]}],
-                  "subject": "Questions about your project", "textContent": text})
-        if not r.ok:
+        r = requests.post(mail_url, timeout=20,
+            json={"secret": mail_secret, "to": d["email"],
+                  "subject": "Questions about your project", "text": text})
+        if r.text.strip().lower() != "ok":
             app.logger.error("Email rejected: %s %s", r.status_code, r.text[:300])
-        return r.ok
+            return False
+        return True
     except Exception as e:
         app.logger.error("Email failed: %s", e)
         return False
