@@ -393,6 +393,20 @@ def upload(pid):
     save(p, d)
     return jsonify(ok=True)
 
+@app.post("/api/c/<pid>/remove")
+def remove_picture(pid):
+    """Let the client take back a wrong picture they sent."""
+    p = client_project(pid); d = copy.deepcopy(p.data); url = str(body().get("url", ""))
+    for x in d["items"]:
+        if x["id"] != body().get("id") or url not in x.get("shared", []): continue
+        x["shared"].remove(url)
+        d.get("pics", {}).pop(url.rsplit("/", 1)[-1], None)
+        if not x["shared"] and x["answer"] == "Shared pictures":   # the pictures were the whole answer
+            x["answer"], x["label"] = "", "Unclear" if x["span"] else "Missing"
+        save(p, d)
+        return jsonify(ok=True)
+    return jsonify(error="That picture was already removed."), 404
+
 @app.post("/api/c/<pid>/content")
 def content(pid):
     p = client_project(pid); d = copy.deepcopy(p.data); b = body()
