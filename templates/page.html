@@ -71,7 +71,8 @@ async function signin(view='login',email='',sent=false,typed=''){root.textConten
  el('h2',{login:'Developer sign in',signup:'Create account',reset:'Reset password'}[view],{},c);
  const em=el('input','',{type:'email',placeholder:'Email',value:email,readOnly:sent,autocomplete:'email'},c);
  const pw=(view!=='reset'||sent)&&el('input','',{type:'password',placeholder:view==='reset'?'New password (8+ characters)':'Password (8+ characters)',autocomplete:view==='login'?'current-password':'new-password',value:typed},c);
- let code;if(sent){el('p',view==='reset'?'If this email has an account, a 6-digit code is on its way. Check spam too.':'We emailed you a 6-digit code. Check spam too.',{className:'muted'},c);
+ if(sent&&view==='signup')pw.hidden=true;
+  let code;if(sent){el('p',view==='reset'?'If this email has an account, a 6-digit code is on its way. Check spam too.':'We emailed you a 6-digit code. Check spam too.',{className:'muted'},c);
   code=el('input','',{placeholder:'6-digit code',inputMode:'numeric',maxLength:6,autocomplete:'one-time-code'},c)}
  const data=()=>({email:em.value,password:pw?pw.value:'',code:code?code.value:'',purpose:view});
  const enter=async()=>{let keys=[];try{keys=(JSON.parse(localStorage.getItem('briefs'))||[]).map(x=>x.key)}catch{}await api('/api/claim',{keys});location.reload()};
@@ -80,7 +81,8 @@ async function signin(view='login',email='',sent=false,typed=''){root.textConten
   if(await api('/api/account/'+(sendCode?'code':view),data())){if(sendCode)return signin(view,em.value,true,pw?pw.value:'');return enter()}main.disabled=false};
  c.onkeydown=e=>{if(e.key==='Enter'&&e.target.tagName==='INPUT'&&!main.disabled)main.click()};
  const alt=(text,fn)=>el('button',text,{className:'alt',onclick:fn},c);
- if(view==='login'){alt('Forgot password?',()=>signin('reset',em.value));alt('Create account',()=>signin('signup',em.value))}
+ if(view==='login'){alt('Forgot password?',()=>signin('reset',em.value));const make=alt('Create account',async()=>{if(!em.value||!pw.value)return signin('signup',em.value,false,pw.value);
+   make.disabled=true;if(await api('/api/account/code',{email:em.value,password:pw.value,purpose:'signup'}))return signin('signup',em.value,true,pw.value);make.disabled=false})}
  else{if(sent){alt('Send a new code',async()=>{if(await api('/api/account/code',data()))alert('Code sent.')});alt('Change email',()=>signin(view,em.value))}
   alt('Back to sign in',()=>signin('login',em.value))}}
 if(mode==='new'){addEventListener('hashchange',()=>location.reload())}
@@ -96,7 +98,9 @@ if(mode==='new'&&location.hash==='#briefs'){const c=card();el('h2','My briefs',{
  if(!list.length)el('p','Your briefs will appear here.',{className:'muted'},c);
  for(const x of list)el('p','',{},c).append(Object.assign(document.createElement('a'),{href:'/dev/'+x.key,textContent:x.title}))}
 }
-function gallery(list,parent){for(const u of list)el('img','',{src:u,alt:'Uploaded picture',style:'width:120px;margin:6px;border-radius:8px'},el('a','',{href:u,target:'_blank'},parent))}
+function gallery(list,parent,remove){list.forEach((u,i)=>{const box=remove?el('div','',{style:'display:inline-block;vertical-align:top;text-align:center;margin-right:8px'},parent):parent;
+ el('img','',{src:u,alt:'Uploaded picture',style:'display:block;width:120px;margin:6px;border-radius:8px'},el('a','',{href:u,target:'_blank',style:'display:inline-block'},box));
+ if(remove)el('button','✕ Remove',{className:'alt',onclick:()=>remove(u,i)},box)})}
 async function shrink(file){const m=await createImageBitmap(file),k=Math.min(1,900/Math.max(m.width,m.height)),cv=document.createElement('canvas');cv.width=m.width*k;cv.height=m.height*k;const g=cv.getContext('2d');g.fillStyle='#fff';g.fillRect(0,0,cv.width,cv.height);g.drawImage(m,0,0,cv.width,cv.height);return cv.toDataURL('image/jpeg',.7)}
 
 async function dev(){
@@ -174,7 +178,8 @@ async function client(){
   const tid=choice?'m'+x.id:x.id,t=field('textarea',tid,(choice?x.note:x.answer)||'',{maxLength:1000,rows:choice?2:3,placeholder:choice?'Add a message (optional)':'Type your answer'},c);
   el('div','Add pictures (optional)',{className:'muted'},c);const fi=el('input','',{type:'file',accept:'image/*',multiple:true},c),picked=drafts['p'+x.id]??=[];
   fi.onchange=async()=>{for(const f of [...fi.files].slice(0,5-picked.length)){try{picked.push(await shrink(f))}catch{alert('Could not read '+f.name)}}fi.blur();last='';client()};
-  gallery(x.shared||[],c);for(const u of picked)el('img','',{src:u,alt:'Ready to send',style:'width:90px;margin:6px;opacity:.6'},c);
+  gallery(x.shared||[],c,async u=>{if(!confirm('Remove this picture?'))return;await api(`/api/c/${key}/remove`,{id:x.id,url:u});last='';document.activeElement.blur();client()});
+  gallery(picked,c,(u,i)=>{picked.splice(i,1);last='';document.activeElement.blur();client()});
   if(picked.length)el('div','Press Send to share these pictures.',{className:'muted'},c);
   el('button','Send',{onclick:()=>{const v=t.value.trim();if(!v&&!picked.length)return alert('Type a message or add a picture first.');send(x,{[choice?'note':'answer']:v,images:picked})}},c);
   if(!choice){el('button','You decide',{className:'alt',onclick:()=>send(x,{answer:'You decide'})},c);el('button','Not sure',{className:'alt',onclick:()=>send(x,{answer:'Not sure'})},c)}
